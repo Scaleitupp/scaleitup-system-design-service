@@ -1,0 +1,60 @@
+services:
+  sysdesign-db:
+    image: postgres:16-alpine
+    container_name: sysdesign-db
+    environment:
+      POSTGRES_DB: system_design_db
+      POSTGRES_USER: scaleitup
+      POSTGRES_PASSWORD: scaleitup
+    ports:
+      - "5434:5432"
+    volumes:
+      - sysdesign-db-data:/var/lib/postgresql/data
+    networks:
+      - scaleitup-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scaleitup -d system_design_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  sysdesign-redis:
+    image: redis:7-alpine
+    container_name: sysdesign-redis
+    ports:
+      - "6381:6379"
+    networks:
+      - scaleitup-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  system-design-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: system-design-service
+    ports:
+      - "8083:8083"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://sysdesign-db:5432/system_design_db
+      - SPRING_DATASOURCE_USERNAME=scaleitup
+      - SPRING_DATASOURCE_PASSWORD=scaleitup
+      - SPRING_DATA_REDIS_HOST=sysdesign-redis
+      - SPRING_DATA_REDIS_PORT=6379
+    networks:
+      - scaleitup-network
+    depends_on:
+      sysdesign-db:
+        condition: service_healthy
+      sysdesign-redis:
+        condition: service_healthy
+
+volumes:
+  sysdesign-db-data:
+
+networks:
+  scaleitup-network:
+    external: true
